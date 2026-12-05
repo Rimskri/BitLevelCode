@@ -105,4 +105,41 @@ add_action( 'after_setup_theme', function () {
     add_theme_support( 'post-thumbnails', array( 'tool' ) );
 });
 
-echo "hello world";
+
+
+function blc_register_portfolio_post_type() {
+
+    $labels = array(
+        'name'                  => 'Portfolios',
+        'singular_name'         => 'Portfolio',
+        'menu_name'             => 'Portfolios',
+        'add_new'               => 'Add New',
+        'add_new_item'          => 'Add New Portfolio',
+        'edit_item'             => 'Edit Portfolio',
+        'new_item'              => 'New Portfolio',
+        'view_item'             => 'View Portfolio',
+        'search_items'          => 'Search Portfolios',
+        'not_found'             => 'No portfolios found',
+        'not_found_in_trash'    => 'No portfolios found in Trash',
+    );
+
+    $args = array(
+        'labels'             => $labels,
+        'public'             => true,
+        'has_archive'        => true,
+        'rewrite'            => array('slug' => 'portfolio'),
+        'menu_icon'          => 'dashicons-portfolio',
+        'supports'           => array(
+            'title',
+            'editor',
+            'thumbnail',
+            'excerpt',
+            'custom-fields'
+        ),
+        'show_in_rest'       => true,
+    );
+
+    register_post_type('portfolio', $args);
+}
+
+add_action('init', 'blc_register_portfolio_post_type');
