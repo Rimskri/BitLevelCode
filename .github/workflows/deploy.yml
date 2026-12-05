@@ -1,31 +1,27 @@
-name: Deploy WordPress Functions
+name: WordPress FTP Deployment
 
 on:
   push:
     branches:
       - developer
-    paths:
-      - "deploy/functions.php"
-      - ".github/workflows/deploy.yml"
 
 permissions:
   contents: read
 
 jobs:
-  deploy:
+  diagnose:
+    name: Check Hostinger FTP Connection
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Connect and deploy functions.php
+      - name: Connect and inspect FTP directories
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-          FTP_REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR }}
-          DEPLOY_ENABLED: "false"
 
         run: |
           python3 - <<'PY'
@@ -33,24 +29,31 @@ jobs:
           from ftplib import FTP
 
           ftp = FTP()
-          ftp.connect(os.environ["FTP_SERVER"], 21, timeout=30)
+          ftp.connect(
+              os.environ["FTP_SERVER"],
+              21,
+              timeout=30
+          )
+
           ftp.login(
               os.environ["FTP_USERNAME"],
               os.environ["FTP_PASSWORD"]
           )
 
-          ftp.cwd(os.environ["FTP_REMOTE_DIR"])
-
           print("FTP connection successful!")
-          print("Remote directory:", ftp.pwd())
 
-          if os.environ["DEPLOY_ENABLED"] == "true":
-              with open("deploy/functions.php", "rb") as file:
-                  ftp.storbinary("STOR functions.php", file)
+          print("\nCurrent FTP directory:")
+          print(ftp.pwd())
 
-              print("functions.php uploaded successfully!")
-          else:
-              print("TEST MODE: No files uploaded.")
+          print("\nAvailable files and directories:")
+
+          try:
+              for item in ftp.nlst():
+                  print("-", item)
+          except Exception as error:
+              print("Could not list directory:", error)
 
           ftp.quit()
+
+          print("\nFTP directory diagnosis completed!")
           PY
