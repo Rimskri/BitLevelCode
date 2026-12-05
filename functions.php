@@ -143,3 +143,5 @@ function blc_register_portfolio_post_type() {
 }
 
 add_action('init', 'blc_register_portfolio_post_type');
+
+echo "hello world";
