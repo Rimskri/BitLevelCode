@@ -1,0 +1,56 @@
+name: Deploy WordPress Functions
+
+on:
+  push:
+    branches:
+      - developer
+    paths:
+      - "deploy/functions.php"
+      - ".github/workflows/deploy.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Connect and deploy functions.php
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_REMOTE_DIR: ${{ secrets.FTP_REMOTE_DIR }}
+          DEPLOY_ENABLED: "false"
+
+        run: |
+          python3 - <<'PY'
+          import os
+          from ftplib import FTP
+
+          ftp = FTP()
+          ftp.connect(os.environ["FTP_SERVER"], 21, timeout=30)
+          ftp.login(
+              os.environ["FTP_USERNAME"],
+              os.environ["FTP_PASSWORD"]
+          )
+
+          ftp.cwd(os.environ["FTP_REMOTE_DIR"])
+
+          print("FTP connection successful!")
+          print("Remote directory:", ftp.pwd())
+
+          if os.environ["DEPLOY_ENABLED"] == "true":
+              with open("deploy/functions.php", "rb") as file:
+                  ftp.storbinary("STOR functions.php", file)
+
+              print("functions.php uploaded successfully!")
+          else:
+              print("TEST MODE: No files uploaded.")
+
+          ftp.quit()
+          PY
