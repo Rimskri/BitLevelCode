@@ -104,3 +104,5 @@ add_action('init', 'blc_register_tool_taxonomy');
 add_action( 'after_setup_theme', function () {
     add_theme_support( 'post-thumbnails', array( 'tool' ) );
 });
+
+echo "hello world";
