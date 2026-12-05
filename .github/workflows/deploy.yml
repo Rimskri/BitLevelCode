@@ -1,23 +1,37 @@
-name: WordPress FTP Deployment
+name: WordPress Functions PHP Deployment
 
 on:
   push:
     branches:
       - developer
+    paths:
+      - "functions.php"
 
 permissions:
   contents: read
 
+concurrency:
+  group: wordpress-functions-deployment
+  cancel-in-progress: false
+
 jobs:
-  diagnose:
-    name: Check Hostinger FTP Connection
+  deploy:
+    name: Deploy Child Theme Functions
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Connect and inspect FTP directories
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+
+      - name: Validate PHP syntax
+        run: php -l functions.php
+
+      - name: Deploy functions.php via FTP
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
@@ -27,6 +41,7 @@ jobs:
           python3 - <<'PY'
           import os
           from ftplib import FTP
+          from datetime import datetime
 
           ftp = FTP()
           ftp.connect(
@@ -40,20 +55,49 @@ jobs:
               os.environ["FTP_PASSWORD"]
           )
 
-          print("FTP connection successful!")
+          ftp.set_pasv(True)
 
-          print("\nCurrent FTP directory:")
-          print(ftp.pwd())
+          remote_path = "/wp-content/themes/astra-child"
 
-          print("\nAvailable files and directories:")
+          ftp.cwd(remote_path)
+
+          print("FTP directory:", ftp.pwd())
+
+          backup_name = (
+              "functions.php.backup."
+              + datetime.utcnow().strftime("%Y%m%d%H%M%S")
+          )
+
+          temporary_name = "functions.php.uploading"
+
+          with open("functions.php", "rb") as file:
+              ftp.storbinary(
+                  "STOR " + temporary_name,
+                  file
+              )
+
+          print("New file uploaded successfully.")
 
           try:
-              for item in ftp.nlst():
-                  print("-", item)
-          except Exception as error:
-              print("Could not list directory:", error)
+              existing_files = ftp.nlst()
+
+              if "functions.php" in existing_files:
+                  ftp.rename("functions.php", backup_name)
+                  print("Backup created:", backup_name)
+
+              ftp.rename(
+                  temporary_name,
+                  "functions.php"
+              )
+
+              print("Deployment successful!")
+
+          except Exception:
+              try:
+                  ftp.rename(temporary_name, "functions.php")
+              except Exception:
+                  pass
+              raise
 
           ftp.quit()
-
-          print("\nFTP directory diagnosis completed!")
           PY
